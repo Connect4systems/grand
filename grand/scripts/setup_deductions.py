@@ -39,7 +39,7 @@ def create_all():
     """Create Deduction doctypes and Sales Invoice custom fields if missing.
 
     Run with:
-      bench --site <site> execute grand.grand.scripts.setup_deductions.create_all
+      bench --site <site> execute grand.scripts.setup_deductions.create_all
     """
     # Deduction doctype (child table)
     deduction_fields = [
