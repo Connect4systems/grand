@@ -45,26 +45,15 @@ def create_all():
     deduction_fields = [
         {"fieldname": "account", "fieldtype": "Link", "label": "Account", "options": "Account", "reqd": 1},
         {"fieldname": "percent", "fieldtype": "Percent", "label": "Percent"},
-        {"fieldname": "value", "fieldtype": "Float", "label": "Value", "read_only": 1},
+        {"fieldname": "value", "fieldtype": "Float", "label": "Value", "read_only": 0},
         {"fieldname": "project", "fieldtype": "Link", "label": "Project", "options": "Project"},
     ]
     create_doctype_if_missing("Deduction", "Grand", deduction_fields, istable=1)
 
-    # Deduction Table doctype (alternate child table)
-    dt_fields = [
-        {"fieldname": "account", "fieldtype": "Link", "label": "Account", "options": "Account", "reqd": 1},
-        {"fieldname": "description", "fieldtype": "Data", "label": "Description"},
-        {"fieldname": "cost_center", "fieldtype": "Link", "label": "Cost Center", "options": "Cost Center"},
-        {"fieldname": "amount", "fieldtype": "Float", "label": "Amount", "reqd": 1},
-        {"fieldname": "project", "fieldtype": "Link", "label": "Project", "options": "Project"},
-    ]
-    create_doctype_if_missing("Deduction Table", "Grand", dt_fields, istable=1)
-
     # Custom fields on Sales Invoice
     create_custom_field_if_missing("Sales Invoice", "deductions", "Deductions", "Table", options="Deduction", insert_after="items")
-    create_custom_field_if_missing("Sales Invoice", "deduction_table", "Deduction Table", "Table", options="Deduction Table", insert_after="deductions")
     # Additional fields to support contractor deductions and templates
-    create_custom_field_if_missing("Sales Invoice", "selling_deductions_template", "Selling Deductions Template", "Link", options="Selling Deductions Template", insert_after="deduction_table")
+    create_custom_field_if_missing("Sales Invoice", "selling_deductions_template", "Selling Deductions Template", "Link", options="Selling Deductions Template", insert_after="deductions")
     create_custom_field_if_missing("Sales Invoice", "contractor_order", "A Contractor Order?", "Check", insert_after="selling_deductions_template")
     create_custom_field_if_missing("Sales Invoice", "sect_totals", "", "Section Break", insert_after="contractor_order")
     create_custom_field_if_missing("Sales Invoice", "base_total_deductions", "Base Total Deductions", "Currency", insert_after="sect_totals")
@@ -72,4 +61,30 @@ def create_all():
     # Link to Clearence doc (used by contractor app mapping)
     create_custom_field_if_missing("Sales Invoice", "clearence", "Clearence", "Link", options="Clearence", insert_after="total_deductions")
 
-    frappe.db.commit()
+    configure_single_deduction_table()
+
+def configure_single_deduction_table():
+    """Remove the alternate form field; Frappe retains its stored child rows."""
+    from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+    create_custom_fields({"Journal Entry": [{
+        "fieldname": "grand_deduction_invoice", "label": "Deduction Sales Invoice",
+        "fieldtype": "Link", "options": "Sales Invoice", "read_only": 1,
+        "no_copy": 1, "insert_after": "user_remark",
+    }]})
+
+    field = frappe.db.get_value("Custom Field", {"dt": "Sales Invoice", "fieldname": "deduction_table"}, "name")
+    if field:
+        frappe.delete_doc("Custom Field", field)
+    elif frappe.get_meta("Sales Invoice").has_field("deduction_table"):
+        make_property_setter("Sales Invoice", "deduction_table", "hidden", 1, "Check")
+    template_field = frappe.db.get_value("Custom Field", {
+        "dt": "Sales Invoice", "fieldname": "selling_deductions_template"
+    }, "name")
+    if template_field:
+        frappe.db.set_value("Custom Field", template_field, "insert_after", "deductions")
+    make_property_setter("Deduction", "value", "read_only", 0, "Check")
+    make_property_setter("Deduction", "percent", "reqd", 0, "Check")
+    frappe.clear_cache(doctype="Sales Invoice")
+    frappe.clear_cache(doctype="Deduction")

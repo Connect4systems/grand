@@ -24,14 +24,14 @@
    "fieldtype": "Percent",
    "in_list_view": 1,
    "label": "Percent",
-   "reqd": 1
+   "reqd": 0
   },
   {
    "fieldname": "value",
    "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Value",
-   "read_only": 1
+   "read_only": 0
   }
  ],
  "index_web_pages_for_search": 1,

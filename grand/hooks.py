@@ -30,7 +30,7 @@ doc_events = {
 # Create Journal Entry from sales invoice deductions on submit
 doc_events.update({
     "Sales Invoice": {
-        # removed automatic JE creation on submit; JE will be created via button after submit
+        "validate": "grand.sales_invoice_events.validate_deductions"
     }
 })
 
@@ -263,3 +263,4 @@ doctype_js = {
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
 
+after_migrate = "grand.scripts.setup_deductions.configure_single_deduction_table"

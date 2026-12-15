@@ -22,7 +22,7 @@
    "fieldname": "value",
    "fieldtype": "Float",
    "label": "Value",
-   "read_only": 1
+   "read_only": 0
   }
  ],
  "permissions": [],

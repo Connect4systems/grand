@@ -12,22 +12,11 @@
   {
     "doctype": "Custom Field",
     "dt": "Sales Invoice",
-    "fieldname": "deduction_table",
-    "label": "Deduction Table",
-    "fieldtype": "Table",
-    "options": "Deduction Table",
-    "insert_after": "deductions",
-    "hidden": 0
-  }
-  ,
-  {
-    "doctype": "Custom Field",
-    "dt": "Sales Invoice",
     "fieldname": "selling_deductions_template",
     "label": "Selling Deductions Template",
     "fieldtype": "Link",
     "options": "Selling Deductions Template",
-    "insert_after": "deduction_table",
+    "insert_after": "deductions",
     "hidden": 0
   },
   {
