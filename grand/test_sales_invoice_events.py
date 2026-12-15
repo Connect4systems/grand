@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import frappe
 
-from grand.sales_invoice_events import create_deduction_je, validate_deductions
+from grand.sales_invoice_events import create_deduction_je, deduction_project, validate_deductions
 
 
 class TestSalesInvoiceDeductions(TestCase):
@@ -33,7 +33,7 @@ class TestSalesInvoiceDeductions(TestCase):
         self.assertEqual(doc.deductions[0].percent, 2.5)
 
     def test_draft_entry_has_nonzero_account_currency_amounts(self):
-        doc = self.invoice()
+        doc = self.invoice(project="TEST-PROJECT")
         created = []
         real_get_doc = frappe.get_doc
 
@@ -58,6 +58,21 @@ class TestSalesInvoiceDeductions(TestCase):
         self.assertEqual(je.accounts[1].debit_in_account_currency, 10000)
         self.assertEqual(je.accounts[0].party, doc.customer)
         self.assertEqual(je.grand_deduction_invoice, doc.name)
+        self.assertTrue(all(row.project == "TEST-PROJECT" for row in je.accounts))
+        self.assertEqual(je.accounts[0].reference_type, "Sales Invoice")
+        self.assertEqual(je.accounts[0].reference_name, doc.name)
+
+    def test_project_falls_back_to_single_item_project(self):
+        doc = self.invoice(items=[{"project": "TEST-PROJECT"}, {"project": "TEST-PROJECT"}])
+        self.assertEqual(deduction_project(doc), "TEST-PROJECT")
+
+    def test_multiple_item_projects_are_not_assigned_arbitrarily(self):
+        doc = self.invoice(items=[{"project": "PROJECT-A"}, {"project": "PROJECT-B"}])
+        self.assertIsNone(deduction_project(doc))
+
+    def test_invoice_project_takes_priority(self):
+        doc = self.invoice(project="INVOICE-PROJECT", items=[{"project": "ITEM-PROJECT"}])
+        self.assertEqual(deduction_project(doc), "INVOICE-PROJECT")
 
     def test_duplicate_request_returns_existing_entry(self):
         doc = self.invoice()

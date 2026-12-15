@@ -8,6 +8,14 @@ def deduction_base(doc):
                (doc.get("rounded_total") or doc.get("grand_total")))
 
 
+def deduction_project(doc):
+    """Use the invoice project, or its item project when all assigned items agree."""
+    if doc.get("project"):
+        return doc.project
+    projects = {row.project for row in doc.get("items") or [] if row.get("project")}
+    return next(iter(projects)) if len(projects) == 1 else None
+
+
 def validate_deductions(doc, method=None):
     """Keep deduction percentages, amounts and currency totals consistent."""
     base = deduction_base(doc)
@@ -48,12 +56,21 @@ def create_deduction_je(sinv_name):
         "user_remark": remark, "company": sinv.company, "docstatus": ["!=", 2]
     }, "name")
     if existing:
-        frappe.get_doc("Journal Entry", existing).check_permission("read")
+        je = frappe.get_doc("Journal Entry", existing)
+        je.check_permission("read")
+        project = deduction_project(sinv)
+        if je.docstatus == 0 and project and any(not row.get("project") for row in je.accounts):
+            je.check_permission("write")
+            for row in je.accounts:
+                if not row.get("project"):
+                    row.project = project
+            je.save()
         return existing
     if not sinv.debit_to or not sinv.customer:
         frappe.throw(_("A receivable account and customer are required."))
     company_currency = frappe.get_cached_value("Company", sinv.company, "default_currency")
     rate = flt(sinv.get("conversion_rate")) or 1
+    project = deduction_project(sinv)
 
     def account_row(account, amount, credit=False, source=None):
         currency = frappe.get_cached_value("Account", account, "account_currency") or company_currency
@@ -66,7 +83,7 @@ def create_deduction_je(sinv_name):
             "debit_in_account_currency": 0 if credit else account_amount,
             "credit_in_account_currency": account_amount if credit else 0,
             "cost_center": (source.get("cost_center") if source else None) or sinv.get("cost_center"),
-            "project": (source.get("project") if source else None) or sinv.get("project"),
+            "project": (source.get("project") if source else None) or project,
         }
 
     accounts = []
